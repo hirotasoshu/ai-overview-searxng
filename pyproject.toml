@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Streaming, source-linked AI overviews for SearXNG"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "src/ai_overview/static/*.LICENSE.txt"]
+license-files = ["LICENSE", "src/ai_overview/static/*.LICENSE.txt", "src/ai_overview/LiteLLM.LICENSE.txt"]
 requires-python = ">=3.11"
 dependencies = ["Flask>=3.1", "itsdangerous>=2.1", "PyYAML>=6"]
 
@@ -23,7 +23,7 @@ version = { attr = "ai_overview.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-ai_overview = ["static/*", "templates/*"]
+ai_overview = ["LiteLLM.LICENSE.txt", "static/*", "templates/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

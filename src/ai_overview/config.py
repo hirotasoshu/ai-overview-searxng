@@ -44,6 +44,7 @@ class Profile:
     # Let readers choose how much the model thinks (needs model_picker).
     thinking_control: bool = False
     model_protocols: dict[str, str] = field(default_factory=dict)
+    credentials_file: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +103,7 @@ class Config:
             "backend": os.getenv("AI_OVERVIEW_BACKEND", ""),
             "model": os.getenv("AI_OVERVIEW_MODEL", ""),
         }
-        for field_name in ("endpoint", "protocol"):
+        for field_name in ("endpoint", "protocol", "credentials_file"):
             name = "AI_OVERVIEW_" + field_name.upper()
             if name in os.environ:
                 profile[field_name] = os.environ[name]
@@ -143,6 +144,10 @@ class Config:
             if not isinstance(backend, str) or backend not in DEFAULTS:
                 raise ValueError(f"Unknown backend in profile {name}")
             protocol, endpoint, key_env = DEFAULTS[backend]
+            if backend == "chatgpt":
+                _chatgpt_profile(raw)
+            elif "credentials_file" in raw:
+                raise ValueError("credentials_file is only used by the ChatGPT backend")
             values = dict(raw)
             key_env = values.pop("api_key_env", key_env)
             if key_env is not None and not isinstance(key_env, str):
@@ -238,6 +243,33 @@ class Config:
         if other.get("evidence_bytes", 12000) > 24000:
             raise ValueError("Evidence budget cannot exceed 24000 bytes")
         return cls(default, profiles, rate_limit=rate_limit, **other)
+
+
+def _chatgpt_profile(raw: dict[str, Any]) -> None:
+    path = raw.get("credentials_file")
+    if not isinstance(path, str) or not Path(path).is_absolute() or "\x00" in path:
+        raise ValueError("ChatGPT requires an absolute credentials_file path")
+    if raw.get("protocol", "responses") != "responses" or set(raw) & {
+        "endpoint",
+        "headers",
+        "api_key_env",
+        "model_protocols",
+    }:
+        raise ValueError("ChatGPT uses its own Responses endpoint and OAuth authorization")
+    if "max_output_tokens" in raw or "planning_max_output_tokens" in raw:
+        raise ValueError("Use max_output_bytes for the ChatGPT backend.")
+    options = raw.get("options", {})
+    if not isinstance(options, dict) or set(options) - {"reasoning"}:
+        raise ValueError("ChatGPT supports only the reasoning option")
+    if "reasoning" in options:
+        reasoning = options["reasoning"]
+        if (
+            not isinstance(reasoning, dict)
+            or set(reasoning) != {"effort"}
+            or not isinstance(reasoning["effort"], str)
+            or not reasoning["effort"].strip()
+        ):
+            raise ValueError("ChatGPT expects reasoning.effort")
 
 
 def _positive(value: Any, name: str, minimum: int = 1) -> None:

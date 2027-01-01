@@ -19,8 +19,9 @@ service instead of mounting `overview.yml`:
 
 | Variable | Purpose |
 | --- | --- |
-| `AI_OVERVIEW_BACKEND` | Required: `ollama`, `local`, `openai`, `anthropic`, `gemini`, `openrouter`, or `opencode_go`. Selects environment mode. |
+| `AI_OVERVIEW_BACKEND` | Required: `ollama`, `local`, `openai`, `chatgpt`, `anthropic`, `gemini`, `openrouter`, or `opencode_go`. Selects environment mode. |
 | `AI_OVERVIEW_MODEL` | Required: exact model ID. |
+| `AI_OVERVIEW_CREDENTIALS_FILE` | Absolute path to the writable [ChatGPT subscription](#chatgpt-subscription) credential file inside the container. |
 | `AI_OVERVIEW_ENDPOINT` | Optional endpoint override; defaults are the same as YAML profiles. |
 | `AI_OVERVIEW_API_KEY` | Optional key; overrides the backend's standard key variable when set, even if empty. |
 | `AI_OVERVIEW_PROTOCOL` | Optional protocol override, such as `anthropic` for a compatible Go model. |
@@ -106,6 +107,7 @@ Each profile:
 | `model` | required | Exact model ID. |
 | `endpoint` | per backend | See [Backends](#backends). An HTTP(S) URL without credentials, query, or fragment. |
 | `protocol` | per backend | `chat`, `responses`, `anthropic`, `gemini`, or `ollama`. The Anthropic, Gemini, and Ollama backends accept only their own. |
+| `credentials_file` | ChatGPT only | Required absolute path to the OAuth file inside the container. |
 | `api_key_env` | per backend | Environment variable holding the key. |
 | `headers` | none | Extra request headers, as strings. `Host`, `Content-Length`, and `Transfer-Encoding` cannot be set. |
 | `options` | none | Provider parameters, validated per protocol; the accepted fields are listed in [protocols.py](../src/ai_overview/providers/protocols.py). |
@@ -146,6 +148,7 @@ level, and a random ID that scopes the answer cache to that browser.
 | --- | --- | --- |
 | `ollama` | Native chat / NDJSON | Full `/api/chat` URL |
 | `local` | Chat Completions / SSE | Full `/v1/chat/completions` URL |
+| [`chatgpt`](#chatgpt-subscription) | Responses / SSE | Fixed ChatGPT Codex endpoint with device OAuth |
 | `openai` | Responses / SSE | Default supplied; override with full endpoint |
 | `anthropic` | Anthropic Messages / SSE | Default supplied; override with full `/v1/messages` URL |
 | `gemini` | Native generateContent / SSE | API root ending in `/v1beta`, without model or query |
@@ -162,6 +165,84 @@ needed or requested. A follow-up first makes a small planning request to the sam
 profile to decide whether to search again. If that request fails or returns no
 usable plan, the follow-up searches with the question instead; an error the
 answer would hit too, such as a rejected key or a usage limit, is reported at once.
+
+## ChatGPT subscription
+
+This backend adapts the [LiteLLM ChatGPT provider](https://docs.litellm.ai/docs/providers/chatgpt)
+and its [device flow](https://github.com/BerriAI/litellm/blob/3a9adf2d93c410b4872e6293d731121d0e5ae83b/litellm/llms/chatgpt/authenticator.py)
+under the [MIT license](../src/ai_overview/LiteLLM.LICENSE.txt). It uses the Codex endpoint
+and the account's model access and limits. It never falls back to an API key.
+The endpoint can change independently of the public OpenAI API.
+
+Use a private instance. Anyone who can invoke this profile can spend its allowance.
+Restrict both the search page and the `/ai-overview/` routes at the application or
+reverse proxy. The plugin does not authenticate readers. Questions and selected
+search snippets go to ChatGPT.
+
+1. Enable [device code login](https://learn.chatgpt.com/docs/auth) in ChatGPT security
+   settings. In the Compose directory create a private directory outside the checkout.
+   Use the UID and GID of the SearXNG worker. The example uses 977 for both.
+
+   ```sh
+   sudo install -d -m 0700 -o 977 -g 977 ./overview-auth
+   ```
+
+2. Keep the plugin source mount from the [installation guide](../README.md#install).
+   Merge the following into the existing SearXNG service. Mount the directory so
+   the worker can atomically replace `auth.json` during refresh.
+
+   ```yaml
+   services:
+     searxng:
+       volumes:
+         - ./overview-auth:/var/lib/overview-auth:rw
+       environment:
+         AI_OVERVIEW_BACKEND: chatgpt
+         AI_OVERVIEW_CREDENTIALS_FILE: /var/lib/overview-auth/auth.json
+         AI_OVERVIEW_MODEL: gpt-6-luna
+         AI_OVERVIEW_OPTIONS: '{"reasoning":{"effort":"low"}}'
+         AI_OVERVIEW_READ_TIMEOUT_SECONDS: "60"
+   ```
+
+   If you use `overview.yml`, keep the mount and replace those environment variables
+   with the following profile.
+
+   ```yaml
+   default_profile: luna
+   profiles:
+     luna:
+       backend: chatgpt
+       model: gpt-6-luna
+       credentials_file: /var/lib/overview-auth/auth.json
+       read_timeout_seconds: 60
+       options:
+         reasoning:
+           effort: low
+   ```
+
+3. [Enable the plugin](../README.md#2-enable-the-plugin) with `enable_http: false`
+   and `retries: 0` for the HTTPS-only network. The login and token refresh use
+   direct HTTPS to `auth.openai.com`. Generation uses the SearXNG network to
+   reach `chatgpt.com`. Leave endpoint, headers, API key and token caps unset.
+   Use `max_output_bytes` for a local answer size limit.
+
+4. Recreate the service and sign in from an interactive terminal as the worker.
+
+   ```sh
+   docker compose up -d --force-recreate searxng
+   docker compose exec --user 977:977 searxng .venv/bin/python -m ai_overview.chatgpt_login /var/lib/overview-auth/auth.json
+   ```
+
+   Follow the URL and enter the one-time code displayed in that terminal. Keep
+   the code and credentials private. The CLI writes a LiteLLM-format file with
+   mode `0600`. Use a dedicated session. Other processes such as LiteLLM must
+   not independently refresh the same session.
+
+5. Search for `Why is the sky blue?` on the first General results page. Pick an
+   available model ID if the account cannot use the example model. The plugin
+   rereads the file on each generation and refreshes near expiry under a lock.
+   For a revoked session, repeat just the sign-in command. No browser login
+   prompt or device code is emitted by a search worker.
 
 ## Thinking
 

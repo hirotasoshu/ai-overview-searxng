@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from .models import Conversation
 
 DEFAULTS = {
+    "chatgpt": ("responses", "https://chatgpt.com/backend-api/codex/responses", None),
     "openai": ("responses", "https://api.openai.com/v1/responses", "OPENAI_API_KEY"),
     "anthropic": ("anthropic", "https://api.anthropic.com/v1/messages", "ANTHROPIC_API_KEY"),
     "openrouter": ("chat", "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
@@ -97,6 +98,11 @@ def selected_profile(profile: Profile, state: Conversation) -> Profile:
         return profile
     protocol = state.protocol or profile.protocol
     endpoint = profile.endpoint
+    if profile.backend == "chatgpt" and (state.model, protocol) != (
+        profile.model,
+        profile.protocol,
+    ):
+        raise OverviewError("invalid_state", "The ChatGPT model changed. Run the search again.")
     if profile.backend == "opencode_go":
         endpoint = go_endpoint(endpoint, protocol)
     adapter = PROTOCOLS[protocol]

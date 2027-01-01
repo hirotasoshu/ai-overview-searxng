@@ -102,6 +102,18 @@ class Responses(ProtocolAdapter):
     def request(
         self, profile: Profile, messages: list[Message], limit: int
     ) -> tuple[str, dict[str, Any]]:
+        if profile.backend == "chatgpt":
+            # Codex uses streamed, stateless requests. Keep the search prompt
+            # in instructions and replay the conversation in input.
+            return profile.endpoint, {
+                "model": profile.model,
+                "instructions": "\n\n".join(m.content for m in messages if m.role == "system"),
+                "input": [asdict(m) for m in messages if m.role != "system"],
+                "stream": True,
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                **profile.options,
+            }
         return profile.endpoint, {
             "model": profile.model,
             "input": [asdict(m) for m in messages],

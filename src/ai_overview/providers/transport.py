@@ -15,9 +15,23 @@ USER_AGENT = f"searxng-ai-overview/{__version__}"
 log = logging.getLogger(__name__)
 
 
-def check_status(status: int, body: Iterable[bytes] = ()) -> None:
+def check_status(status: int, body: Iterable[bytes] = (), *, backend: str = "") -> None:
     if 200 <= status < 300:
         return
+    if backend == "chatgpt":
+        # OAuth error bodies can include private account or request details.
+        log.warning("ChatGPT returned HTTP %s", status)
+        if status == 400:
+            raise OverviewError("configuration", "Check the selected ChatGPT model and options.")
+        if status == 401:
+            raise OverviewError("provider_auth", "Sign in to ChatGPT again.")
+        if status == 403:
+            raise OverviewError("provider_auth", "ChatGPT access was denied.")
+        if status == 429:
+            raise OverviewError("provider_limit", "ChatGPT usage limit reached. Try again later.")
+        if status == 503:
+            raise OverviewError("provider_limit", "ChatGPT is temporarily unavailable.")
+        raise OverviewError("provider_error", "ChatGPT could not complete this request.")
     # Users see a generic message; operators need the provider's reason.
     log.warning("Provider returned HTTP %s: %s", status, error_detail(body))
     if status in {401, 403}:
@@ -133,7 +147,9 @@ class HTTPXTransport(_BaseTransport):
                 with client.stream(
                     method, url, headers=headers, **({"json": body} if body is not None else {})
                 ) as response:
-                    check_status(response.status_code, response.iter_bytes())
+                    check_status(
+                        response.status_code, response.iter_bytes(), backend=profile.backend
+                    )
                     yield bounded(response.iter_bytes(), deadline)
         except httpx.TimeoutException:
             raise OverviewError(
@@ -170,11 +186,12 @@ class SearXNGTransport(_BaseTransport):
                 **({"json": body} if body is not None else {}),
                 timeout=min(profile.read_timeout_seconds, allowance),
                 allow_redirects=False,
+                **({"verify": True} if profile.backend == "chatgpt" else {}),
                 # SearXNG's stream helper defaults to raw compressed image bytes.
                 # Ask for identity so JSON/SSE arrive as readable application data.
                 accept_encoding="identity",
             )
-            check_status(response.status_code, chunks)
+            check_status(response.status_code, chunks, backend=profile.backend)
             yield bounded(chunks, deadline)
         except OverviewError:
             raise

@@ -59,7 +59,7 @@ def sse(chunks: Iterable[bytes]) -> Iterator[str]:
         )
 
 
-def json_object(text: str) -> dict[str, Any]:
+def json_object(text: str, *, backend: str = "") -> dict[str, Any]:
     try:
         value = json.loads(text)
     except (ValueError, RecursionError):
@@ -68,6 +68,27 @@ def json_object(text: str) -> dict[str, Any]:
         ) from None
     if not isinstance(value, dict):
         raise OverviewError("invalid_stream", "The provider returned an invalid response.")
+    if backend == "chatgpt":
+        # Codex can report failures in either an error or a response.failed
+        # event, after the HTTP stream has already opened.
+        response = value.get("response")
+        error = value.get("error")
+        if value.get("type") == "response.failed" and isinstance(response, dict):
+            error = response.get("error")
+        if value.get("type") == "error" and not error:
+            error = value
+        if isinstance(error, dict):
+            code = error.get("code") or error.get("type")
+            if code in ("usage_limit_reached", "rate_limit_exceeded", "insufficient_quota"):
+                raise OverviewError(
+                    "provider_limit", "ChatGPT usage limit reached. Try again later."
+                )
+            if code in ("invalid_api_key", "token_expired", "token_invalidated", "unauthorized"):
+                raise OverviewError("provider_auth", "Sign in to ChatGPT again.")
+            if code in ("model_not_found", "unsupported_model", "invalid_request_error"):
+                raise OverviewError(
+                    "configuration", "Check the selected ChatGPT model and options."
+                )
     if value.get("error"):
         raise OverviewError("provider_error", "The provider could not complete this request.")
     return value

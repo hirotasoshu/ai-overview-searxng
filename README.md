@@ -1,5 +1,8 @@
 # AI overviews for SearXNG
 
+This fork adds [ChatGPT subscription sign-in](docs/providers.md#chatgpt-subscription)
+using the LiteLLM device code flow. It runs inside SearXNG and needs no extra service.
+
 End a search with `?` and a cited answer streams in above the SearXNG results,
 written from the returned snippets by a local model or a hosted provider.
 
@@ -23,20 +26,18 @@ tested against recorded responses, not live against every backend and model.
 
 ## Install
 
-These steps add the plugin to an existing Docker Compose deployment. Clone a
-release of this repository on the host first; nothing else needs installing
-there. [CHANGELOG.md](CHANGELOG.md) lists the releases.
+These steps add the plugin to an existing Docker Compose deployment.
+Clone this fork on the host to include the ChatGPT backend.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/jacobabahn/ai-overview-searxng.git
+git clone https://github.com/hirotasoshu/ai-overview-searxng.git
 ```
 
-To update later, check out the newer release tag and restart SearXNG (step 3);
-without Docker, also re-run the `pip install` from [Without Docker](#without-docker):
+To update later, pull changes and restart SearXNG (step 3).
+Without Docker, also re-run the `pip install` from [Without Docker](#without-docker):
 
 ```sh
-git -C ai-overview-searxng fetch --tags
-git -C ai-overview-searxng checkout v0.2.0  # the release you want
+git -C ai-overview-searxng pull --ff-only
 ```
 
 ### 1. Mount the plugin and choose a model

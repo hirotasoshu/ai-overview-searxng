@@ -25,3 +25,7 @@ artifacts/
 
 # Local showcase material (recordings and capture scripts), not part of the repo
 /showcase/
+
+# Local ChatGPT device credentials
+auth.json
+auth.json.lock
