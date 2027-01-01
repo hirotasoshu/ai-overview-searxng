@@ -2,6 +2,7 @@
 
 import logging
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -204,3 +205,19 @@ def test_post_search_ignores_ineligible_queries(plugin: Any, ready: list[Any]) -
     search = search_for("sky colour", [Result("sky", [1])])
     assert plugin.post_search(SimpleNamespace(values={}), search) == []
     assert ready == []
+
+
+def test_auto_overview_requires_snippets_for_implicit_queries(
+    plugin: Any, ready: list[Any]
+) -> None:
+    plugin.service.config = replace(plugin.service.config, auto_overview=True)
+    request = SimpleNamespace(values={})
+    assert plugin.post_search(request, search_for("sky colour", [])) == []
+    no_content = [Result("sky", [1], content="  ")]
+    assert plugin.post_search(request, search_for("sky colour", no_content)) == []
+    assert ready == []
+    search = search_for("sky colour", [Result("sky", [1])])
+    assert plugin.post_search(request, search) == [{"answer": "panel"}]
+    assert ready[0].query == "sky colour"
+    assert plugin.post_search(request, search_for("sky colour?  ", [])) == [{"answer": "panel"}]
+    assert ready[1].sources == ()

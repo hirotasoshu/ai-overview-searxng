@@ -141,6 +141,7 @@ def test_file_precedence(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
         ("AI_OVERVIEW_TIMEOUT_SECONDS", "-1"),
         ("AI_OVERVIEW_READ_TIMEOUT_SECONDS", "not-a-number"),
         ("AI_OVERVIEW_OPTIONS", "not-json"),
+        ("AI_OVERVIEW_AUTO_OVERVIEW", "yes"),
         ("AI_OVERVIEW_OPTIONS", "[]"),
         ("AI_OVERVIEW_OPTIONS", '{"messages": []}'),
         ("AI_OVERVIEW_OPTIONS", '{"think": "false"}'),
@@ -164,6 +165,21 @@ def test_environment_requires_model(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_OVERVIEW_BACKEND", "ollama")
     with pytest.raises(ValueError, match="explicit model"):
         Config.load()
+
+
+def test_auto_overview_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    base = {"default_profile": "p", "profiles": {"p": {"backend": "local", "model": "m"}}}
+    assert not Config.from_dict(base).auto_overview
+    assert Config.from_dict({**base, "auto_overview": True}).auto_overview
+    for invalid in ("true", 1, None):
+        with pytest.raises(ValueError, match="auto_overview must be a boolean"):
+            Config.from_dict({**base, "auto_overview": invalid})
+    monkeypatch.setenv("AI_OVERVIEW_BACKEND", "local")
+    monkeypatch.setenv("AI_OVERVIEW_MODEL", "m")
+    assert not Config.load().auto_overview
+    for value, expected in (("true", True), ("false", False)):
+        monkeypatch.setenv("AI_OVERVIEW_AUTO_OVERVIEW", value)
+        assert Config.load().auto_overview is expected
 
 
 def test_answer_cache_settings(monkeypatch: pytest.MonkeyPatch) -> None:

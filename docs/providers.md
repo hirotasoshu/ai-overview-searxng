@@ -21,6 +21,7 @@ service instead of mounting `overview.yml`:
 | --- | --- |
 | `AI_OVERVIEW_BACKEND` | Required: `ollama`, `local`, `openai`, `chatgpt`, `anthropic`, `gemini`, `openrouter`, or `opencode_go`. Selects environment mode. |
 | `AI_OVERVIEW_MODEL` | Required: exact model ID. |
+| `AI_OVERVIEW_AUTO_OVERVIEW` | Set to `"true"` to include General searches without a trailing `?`. Defaults to `"false"`. |
 | `AI_OVERVIEW_CREDENTIALS_FILE` | Absolute path to the writable [ChatGPT subscription](#chatgpt-subscription) credential file inside the container. |
 | `AI_OVERVIEW_ENDPOINT` | Optional endpoint override; defaults are the same as YAML profiles. |
 | `AI_OVERVIEW_API_KEY` | Optional key; overrides the backend's standard key variable when set, even if empty. |
@@ -87,6 +88,7 @@ Unknown settings and wrong-typed values fail configuration. Top level:
 | --- | --- | --- |
 | `default_profile` | required | Name of the profile used unless a reader picks another. |
 | `profiles` | required | Named profiles, described below. |
+| `auto_overview` | `false` | Also summarize first-page HTML searches in General without a trailing `?` when at least one usable snippet is available. The model receives the query and selected snippets for those searches too. |
 | `model_picker` | `false` | Let readers switch between the configured profiles under **Summary settings**. Off, the default profile is always used. |
 | `chat_mode` | `false` | See [Chat mode and suggestions](#chat-mode-and-suggestions). |
 | `follow_up_suggestions` | `true` | Suggested next questions in chat mode. |

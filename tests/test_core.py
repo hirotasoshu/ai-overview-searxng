@@ -32,6 +32,18 @@ def test_activation(query: str, expected: bool) -> None:
     assert not eligible(query, categories=["images"])
 
 
+def test_auto_overview_keeps_query_and_output_restrictions() -> None:
+    assert eligible("sky colour", auto_overview=True)
+    assert eligible("what? next", auto_overview=True)
+    for query in ("", "  ", "?", "  ??  ", "a" * 2001):
+        assert not eligible(query, auto_overview=True)
+    for query in ("sky colour", "sky colour?"):
+        assert not eligible(query, page=2, auto_overview=True)
+        assert not eligible(query, categories=["news"], auto_overview=True)
+        for output in ("json", "rss", "csv"):
+            assert not eligible(query, output_format=output, auto_overview=True)
+
+
 @pytest.mark.parametrize(
     "url",
     [

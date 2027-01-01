@@ -62,6 +62,7 @@ class Config:
     answer_cache_entries: int = 256
     answer_cache_ttl_seconds: int = 1800
     rate_limit: RateLimit = field(default_factory=RateLimit)
+    auto_overview: bool = False
 
     @classmethod
     def load(cls, path: Optional[str | Path] = None) -> Self:
@@ -116,6 +117,11 @@ class Config:
             except ValueError:
                 raise ValueError("AI_OVERVIEW_OPTIONS must be a JSON object") from None
         data: dict[str, Any] = {"default_profile": "default", "profiles": {"default": profile}}
+        auto = os.getenv("AI_OVERVIEW_AUTO_OVERVIEW")
+        if auto is not None:
+            if auto.lower() not in ("true", "false"):
+                raise ValueError("AI_OVERVIEW_AUTO_OVERVIEW must be true or false")
+            data["auto_overview"] = auto.lower() == "true"
         _env_ints(data, ("answer_cache_entries", "answer_cache_ttl_seconds"))
         limits: dict[str, Any] = {}
         _env_ints(limits, tuple(RateLimit.__dataclass_fields__), prefix="AI_OVERVIEW_RATE_LIMIT_")
@@ -232,7 +238,7 @@ class Config:
         other = {k: v for k, v in data.items() if k not in {"default_profile", "profiles"}}
         rate_limit = _rate_limit(other.pop("rate_limit", None))
         for k, v in other.items():
-            if k in {"model_picker", "chat_mode", "follow_up_suggestions"}:
+            if k in {"model_picker", "chat_mode", "follow_up_suggestions", "auto_overview"}:
                 if type(v) is not bool:
                     raise ValueError(f"{k} must be a boolean")
             else:

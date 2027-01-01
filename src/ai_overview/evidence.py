@@ -91,10 +91,12 @@ def eligible(
     page: int = 1,
     categories: Iterable[str] = ("general",),
     output_format: str = "html",
+    *,
+    auto_overview: bool = False,
 ) -> bool:
     return (
         isinstance(query, str)
-        and query.strip().endswith("?")
+        and (auto_overview or query.rstrip().endswith("?"))
         and bool(query.strip().rstrip("?").strip())
         and len(query) <= 2000
         and page == 1

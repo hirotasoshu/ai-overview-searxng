@@ -28,7 +28,7 @@ class SXNGPlugin(Plugin):
         self.info = PluginInfo(
             id=self.id,
             name="AI overview",
-            description="Stream a cited overview for searches ending in a question mark.",
+            description="Stream a cited overview of General search results.",
         )
         self.service: Optional[GenerationService] = None
 
@@ -63,7 +63,13 @@ class SXNGPlugin(Plugin):
             return []
         query = search.search_query
         output_format = request.values.get("format", "html")
-        if not eligible(query.query, query.pageno, query.categories, output_format):
+        if not eligible(
+            query.query,
+            query.pageno,
+            query.categories,
+            output_format,
+            auto_overview=service.config.auto_overview,
+        ):
             return []
         try:
             sources = build_sources(
@@ -71,6 +77,9 @@ class SXNGPlugin(Plugin):
                 service.config.max_sources,
                 service.config.evidence_bytes,
             )
+            # Keep the no-evidence notice for explicit questions only.
+            if not sources and not query.query.rstrip().endswith("?"):
+                return []
             options = SearchOptions(
                 lang=query.lang,
                 safesearch=query.safesearch,

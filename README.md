@@ -5,6 +5,8 @@ using the LiteLLM device code flow. It runs inside SearXNG and needs no extra se
 
 End a search with `?` and a cited answer streams in above the SearXNG results,
 written from the returned snippets by a local model or a hosted provider.
+To include ordinary searches, set `auto_overview: true` at the top level of
+`overview.yml` or `AI_OVERVIEW_AUTO_OVERVIEW: "true"` in environment mode.
 
 ![AI Summary in SearXNG’s dark theme, showing a cited answer to “Why should I use searxng?”, eight sources, and the Show full answer control.](docs/images/ai-summary-dark.png)
 
@@ -130,8 +132,10 @@ Open <http://127.0.0.1:8765>.
 
 ## Privacy and limits
 
-- Only first-page, General-category searches ending in `?` reach the model. It
-  receives the question and the search snippets chosen as sources. A hosted
+- Overviews run on the first HTML results page in General. By default the query
+  must end in `?`. With `auto_overview` enabled, searches without a trailing
+  `?` also send the query and selected snippets to the model whenever usable
+  snippets are available. This can increase provider usage. A hosted
   provider receives them even when SearXNG is self-hosted; a local model keeps
   them on the configured server. Search-engine requests still follow your
   SearXNG settings.
@@ -153,7 +157,7 @@ the answer cache, and how follow-ups are searched.
 
 | Symptom | Check |
 | --- | --- |
-| No summary panel | Simple theme, plugin enabled in Preferences, first page of General results, and a trailing `?`. Otherwise look in the SearXNG log for a configuration error. |
+| No summary panel | Simple theme, plugin enabled in Preferences, first page of General results, and either a trailing `?` or automatic overviews enabled with usable snippets. Otherwise look in the SearXNG log for a configuration error. |
 | Configuration error | The SearXNG log line `AI overview configuration failed: …` names the problem. Check YAML paths and permissions, a valid `default_profile`, and a strong `server.secret_key`. Restart after edits. |
 | "The selected provider needs an API key." | The log warns at startup about each profile whose key variable is unset or empty. Pass the variable into the SearXNG container, or point `api_key_env` at the one you set. |
 | Local model unreachable | Test the endpoint from inside the container. Enable HTTP on the `ai_overview` network for HTTP endpoints. |
